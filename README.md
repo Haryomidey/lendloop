@@ -6,7 +6,7 @@
 - **Convex** for data, access rules and the message queue
 - **n8n** for request notifications and overdue reminders
 
-Contents: [Run it locally](#run-it-locally) · [Environment variables](#environment-variables) · [Architecture](#architecture) · [Security](#security) · [Data minimization](#data-minimization) · [Reliability](#reliability) · [Tests](#tests) · [Changes for production](#changes-for-production)
+Contents: [Run it locally](#run-it-locally) · [Host it](#host-it) · [Environment variables](#environment-variables) · [Architecture](#architecture) · [Security](#security) · [Data minimization](#data-minimization) · [Reliability](#reliability) · [Tests](#tests) · [Changes for production](#changes-for-production)
 
 ## Run it locally
 
@@ -77,6 +77,25 @@ The Convex cloud cannot reach `localhost`. Give n8n a public address with a tunn
 ### Import the workflows without Docker
 
 Import the files in `n8n/workflows`. Create two **Crypto** credentials with the HMAC secrets and one **SMTP** credential, and select them in the nodes that ask for them. Set your Convex site URL in the **Settings** node of **LendLoop: call Convex**. Publish the shared workflows (3, 4 and 5) before 1 and 2.
+
+## Host it
+
+Three parts: Convex, the Next.js app, and n8n. The last two run on any host that takes Node and Docker.
+
+1. **Convex:** `npx convex deploy` creates the production deployment. Set the four variables below with `npx convex env set --prod`.
+2. **App:** build with `npm run build` and start with `npm start`. Set `NEXT_PUBLIC_CONVEX_URL` and the two Clerk keys before building.
+3. **n8n:** deploy the `n8n` folder, which has its own `Dockerfile`. Give it a volume at `/home/node/.n8n` and these variables:
+
+| Name | Purpose |
+|---|---|
+| `N8N_ENCRYPTION_KEY`, `N8N_WEBHOOK_SECRET`, `N8N_CALLBACK_SECRET` | As below. Use new values, not the local ones |
+| `CONVEX_SITE_URL` | `https://<name>.convex.site` |
+| `RESEND_API_KEY` | Sends through the HTTPS API of Resend, because many hosts block SMTP. Or set `SMTP_*` |
+| `EMAIL_FROM`, `OPERATOR_EMAIL` | The sender, and who hears about failed workflows |
+| `N8N_INSTANCE_OWNER_MANAGED_BY_ENV=true`, `N8N_INSTANCE_OWNER_EMAIL`, `N8N_INSTANCE_OWNER_PASSWORD_HASH` | The n8n owner, with a bcrypt hash. The container refuses to start without them: otherwise the first visitor could claim it |
+| `WEBHOOK_URL` | The public address of n8n |
+
+If the host mounts volumes as root, n8n must run as root to write there. On Railway, set `RAILWAY_RUN_UID=0`.
 
 ## Environment variables
 
@@ -165,7 +184,7 @@ Decisions worth knowing:
 | Any workflow fails | The error handler reports to the admin page **and** by email, so one broken channel does not hide it |
 | n8n stops running altogether | The admin page warns when the daily reminder has not run for 26 hours |
 
-**One limit:** delivery is “at least once”. If an email goes out and n8n then cannot reach Convex to record it, the message is sent again after the claim runs out. A second email is better than none here. Exactly-once would need a mail provider that accepts an idempotency key.
+**One limit:** delivery is “at least once”. If an email goes out and n8n then cannot reach Convex to record it, the message is sent again after the claim runs out. A second email is better than none here. The hosted version avoids it: it sends the message key to Resend as an idempotency key, so a repeat within 24 hours is not delivered twice.
 
 ## Tests
 
@@ -178,7 +197,7 @@ It runs the type checks, the tests and the workflow checks. The tests call the r
 ## Changes for production
 
 1. **Separate deployments and secrets** for development, preview and production, with secret rotation. Rotation needs a short period in which both the old and the new secret are accepted.
-2. **A real mail provider** with a verified domain, bounce handling and an idempotency key per message, plus an unsubscribe choice for reminders.
+2. **A real mail provider** with a verified domain, bounce handling, plus an unsubscribe choice for reminders.
 3. **n8n behind HTTPS** on a managed or hardened host with Postgres and backups. Only the webhook path should be public.
 4. **Alerts from outside the system.** The admin page has to be opened to be useful. An uptime check should watch n8n and the age of the last reminder run.
 5. **Rate limits per user** in Convex. Today there are only fixed caps: 50 listings and 10 open requests each.

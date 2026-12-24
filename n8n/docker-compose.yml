@@ -36,6 +36,8 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_TLS: ${SMTP_TLS:-false}
+      EMAIL_FROM: ${EMAIL_FROM:-LendLoop <hello@lendloop.example>}
+      OPERATOR_EMAIL: ${OPERATOR_EMAIL:-operator@lendloop.example}
     volumes:
       - n8n-data:/home/node/.n8n
       - ./workflows:/lendloop/workflows:ro
