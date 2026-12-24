@@ -26,7 +26,7 @@ export type Drawing = keyof typeof DRAWINGS;
 
 /** Listings have no photo, so the name picks the drawing. The category is the fallback. */
 const BY_NAME: [RegExp, Drawing][] = [
-  [/circular|jig ?saw|table saw|mitre|miter|sander|grinder/i, "circularSaw"], [/chain ?saw|\bsaw\b/i, "handSaw"], [/drill|driver set|impact/i, "drill"], [/screwdriver/i, "screwdriver"],
+  [/circular|jig ?saw|table saw|mitre|miter|sander|grinder/i, "circularSaw"], [/chain ?saw|\bsaw\b/i, "handSaw"], [/drill|\bdriver set|impact/i, "drill"], [/screwdriver/i, "screwdriver"],
   [/hammer|mallet/i, "hammer"], [/wrench|spanner|socket|plier/i, "wrench"], [/ladder|steps/i, "ladder"], [/mower|strimmer|trimmer/i, "mower"], [/shears|secateur|prun|hedge|clipper/i, "shears"],
   [/spade|shovel|fork|rake|hoe\b/i, "spade"], [/mixer|blender|processor/i, "mixer"], [/\bpan\b|\bpot\b|wok|skillet|grill/i, "pan"], [/tent|tarp|canopy/i, "tent"], [/lantern|lamp|torch|light/i, "lantern"],
   [/vacuum|hoover|carpet|washer/i, "vacuum"], [/bucket|mop|broom|brush/i, "bucket"],
