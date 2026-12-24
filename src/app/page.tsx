@@ -34,7 +34,7 @@ export default function HomePage() {
           <div>
             <h1 className="text-[clamp(2.75rem,2rem+3.6vw,4.5rem)]">Borrow tools from your neighbors</h1>
             <p className="mb-8 mt-5 max-w-md text-lg">See what people near you will lend, ask for it, and hang up a few tools of your own.</p>
-            <Enter>Sign in to borrow</Enter>
+            <Enter>Sign in to lend or borrow</Enter>
           </div>
           <div className="board -mx-4 grid grid-cols-4 gap-x-4 gap-y-6 p-6 sm:mx-0 sm:gap-x-8 lg:-mr-8" aria-hidden="true">{HERO.map(([drawing, away]) => <ToolDrawing key={drawing} drawing={drawing} away={away} className="w-full" />)}</div>
         </div>

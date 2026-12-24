@@ -19,11 +19,11 @@ function Row({ loan }: { loan: Loan }) {
   );
 }
 
-export default function LendingPage() {
+export default function IncomingPage() {
   const loans = useQuery(api.loans.incoming);
   return (
     <Page>
-      <PageTitle title="Lending" />
+      <PageTitle title="Incoming requests" />
       {!loans ? <Loading /> : loans.length === 0 ? <Empty><p>No one has asked for your tools yet. You’ll get an email when someone does.</p></Empty> : <LoanGroups loans={loans} row={(l) => <Row key={l.id} loan={l} />} />}
     </Page>
   );

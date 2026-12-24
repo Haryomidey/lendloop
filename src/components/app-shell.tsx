@@ -8,7 +8,7 @@ import { api } from "@convex/_generated/api";
 import { errorText } from "@/lib/format";
 import { Loading, Page, Problem } from "./ui";
 
-const LINKS = [["/tools", "Board"], ["/requests", "Borrowing"], ["/incoming", "Lending"], ["/listings", "My tools"]] as const;
+const LINKS = [["/tools", "Board"], ["/listings", "My listings"], ["/requests", "My requests"], ["/incoming", "Incoming requests"]] as const;
 
 /** Navigation, and the step that saves the signed-in person in Convex before any page loads data. */
 export function AppShell({ children }: { children: ReactNode }) {

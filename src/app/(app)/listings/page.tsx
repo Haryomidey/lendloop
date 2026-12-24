@@ -20,7 +20,7 @@ export default function ListingsPage() {
   }, []);
   return (
     <Page>
-      <PageTitle title="My tools"><Button variant="primary" onClick={() => setEditing("new")}>List a tool</Button></PageTitle>
+      <PageTitle title="My listings"><Button variant="primary" onClick={() => setEditing("new")}>List a tool</Button></PageTitle>
       {!tools ? <Loading /> : tools.length === 0 ? <Empty><p>You haven’t listed anything yet. You decide on every request, so listing a tool commits you to nothing.</p></Empty> : (
         <ul className="border-b border-line">
           {tools.map((tool) => (

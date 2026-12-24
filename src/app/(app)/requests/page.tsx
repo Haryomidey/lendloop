@@ -13,11 +13,11 @@ function Row({ loan }: { loan: Loan }) {
   return <LoanCard loan={loan} who="from" error={error}>{(state === "requested" || state === "booked") && <Button disabled={busy} onClick={() => run(() => cancel({ id: loan.id }))}>Cancel request</Button>}</LoanCard>;
 }
 
-export default function BorrowingPage() {
+export default function RequestsPage() {
   const loans = useQuery(api.loans.mine);
   return (
     <Page>
-      <PageTitle title="Borrowing" />
+      <PageTitle title="My requests" />
       {!loans ? <Loading /> : loans.length === 0 ? <Empty><p>You haven’t asked to borrow anything yet.</p><Link href="/tools" className={BUTTON.primary}>Look at the board</Link></Empty> : <LoanGroups loans={loans} row={(l) => <Row key={l.id} loan={l} />} />}
     </Page>
   );
