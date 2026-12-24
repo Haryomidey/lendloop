@@ -1,0 +1,225 @@
+{
+  "id": "lendloopRemind01",
+  "name": "LendLoop: overdue reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Overdue reminders\nEvery day at 09:00 UTC.\n\nConvex returns only loans that still need today's reminder, so running this again is safe. One failed reminder does not stop the others, but the run is still marked as failed.",
+        "width": 460,
+        "height": 210
+      },
+      "id": "00000000-0000-4000-8000-000000000013",
+      "name": "Note 13",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "00000000-0000-4000-8000-000000000014",
+      "name": "Every day at 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{ \"method\": \"GET\", \"path\": \"/automation/overdue\" }",
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000015",
+      "name": "Overdue loans request",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopConvex01"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000016",
+      "name": "Fetch overdue loans",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "loans",
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000017",
+      "name": "One item per loan",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        660,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(({ json: loan }) => {\n  const late = loan.daysOverdue === 1 ? '1 day' : `${loan.daysOverdue} days`;\n  return { json: {\n    key: loan.key,\n    to: loan.recipient.email,\n    subject: `Reminder: ${loan.toolName} is ${late} overdue`.replace(/[\\r\\n]+/g, ' '),\n    text: `Hi ${loan.recipient.firstName},\\n\\n${loan.toolName} was due back on ${loan.dueDate}. Please return it, or contact the lender through LendLoop.\\n\\nLendLoop`,\n  } };\n});"
+      },
+      "id": "00000000-0000-4000-8000-000000000018",
+      "name": "Write reminders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSendMsg1"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000019",
+      "name": "Send message once",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        60
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = $input.all().map((item) => item.json);\nconst failed = results.filter((r) => r.status !== 'sent' && r.status !== 'skipped').length;\nif (failed) throw new Error(`${failed} of ${results.length} reminders failed. The next run tries them again.`);\nreturn [{ json: { reminders: results.length } }];"
+      },
+      "id": "00000000-0000-4000-8000-000000000020",
+      "name": "Report failures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        60
+      ]
+    }
+  ],
+  "connections": {
+    "Every day at 09:00": {
+      "main": [
+        [
+          {
+            "node": "Overdue loans request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Overdue loans request": {
+      "main": [
+        [
+          {
+            "node": "Fetch overdue loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch overdue loans": {
+      "main": [
+        [
+          {
+            "node": "One item per loan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per loan": {
+      "main": [
+        [
+          {
+            "node": "Write reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write reminders": {
+      "main": [
+        [
+          {
+            "node": "Send message once",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message once": {
+      "main": [
+        [
+          {
+            "node": "Report failures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "errorWorkflow": "lendloopErrors01"
+  },
+  "active": false,
+  "pinData": {}
+}

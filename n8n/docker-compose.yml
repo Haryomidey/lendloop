@@ -1,0 +1,64 @@
+# n8n for LendLoop, with a local mailbox that catches every email.
+#   n8n      http://localhost:5678
+#   Mailbox  http://localhost:8025
+name: lendloop
+
+x-n8n: &n8n
+  image: docker.n8n.io/n8nio/n8n:2.50.20
+  environment: &n8n-env
+    N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Run "npm run secrets" first}
+    N8N_DIAGNOSTICS_ENABLED: "false"
+    N8N_PERSONALIZATION_ENABLED: "false"
+    GENERIC_TIMEZONE: UTC
+    TZ: UTC
+    # Runs contain names and addresses. Successful ones are deleted after about an hour, failed ones after a week.
+    EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+    EXECUTIONS_DATA_SAVE_ON_ERROR: all
+    EXECUTIONS_DATA_PRUNE: "true"
+    EXECUTIONS_DATA_MAX_AGE: 168
+  volumes:
+    - n8n-data:/home/node/.n8n
+  extra_hosts:
+    - host.docker.internal:host-gateway
+
+services:
+  # Imports the credentials and workflows, then exits. Only this container sees the shared secrets.
+  setup:
+    <<: *n8n
+    entrypoint: ["/bin/sh", "/lendloop/setup.sh"]
+    environment:
+      <<: *n8n-env
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?Run "npm run secrets" first}
+      N8N_CALLBACK_SECRET: ${N8N_CALLBACK_SECRET:?Run "npm run secrets" first}
+      CONVEX_SITE_URL: ${CONVEX_SITE_URL:-http://host.docker.internal:3211}
+      SMTP_HOST: ${SMTP_HOST:-mailbox}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_TLS: ${SMTP_TLS:-false}
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./workflows:/lendloop/workflows:ro
+      - ./setup.sh:/lendloop/setup.sh:ro
+    tmpfs:
+      - /secrets:uid=1000,mode=0700
+
+  n8n:
+    <<: *n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+      mailbox:
+        condition: service_started
+
+  mailbox:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  n8n-data:

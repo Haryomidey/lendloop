@@ -1,0 +1,359 @@
+{
+  "id": "lendloopNotify01",
+  "name": "LendLoop: request notification",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Request notification\nConvex calls this webhook when a loan is requested or changes status.\n\n1. Check the HMAC signature over the raw body, and its age\n2. Answer 202 so Convex can stop waiting\n3. Send the message once",
+        "width": 460,
+        "height": 210
+      },
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop/loan-events",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Loan event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        60
+      ],
+      "webhookId": "6d0c2f0e-3c55-4f0e-9a51-1e4d1a5b7c01"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The signature covers the exact bytes that arrived, so nothing is parsed before the check.\nconst { headers } = $input.first().json;\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst timestamp = String(headers['x-lendloop-timestamp'] ?? '');\nreturn [{ json: { raw, timestamp, received: String(headers['x-lendloop-signature'] ?? ''), message: `${timestamp}.${raw}` } }];"
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "Read raw body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "binaryData": false,
+        "value": "={{ $json.message }}",
+        "dataPropertyName": "expected",
+        "encoding": "hex"
+      },
+      "id": "00000000-0000-4000-8000-000000000004",
+      "name": "Compute signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        440,
+        60
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "lendloopWebhook1",
+          "name": "LendLoop webhook secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const { raw, timestamp, received, expected } = $input.first().json;\nconst MAX_AGE_MS = 5 * 60 * 1000;\n\n// Compare every character, so the time taken says nothing about where they differ.\nlet difference = received.length ^ expected.length;\nfor (let i = 0; i < expected.length; i++) difference |= expected.charCodeAt(i) ^ (received.charCodeAt(i) || 0);\nconst fresh = /^\\d{13}$/.test(timestamp) && Math.abs(Date.now() - Number(timestamp)) <= MAX_AGE_MS;\n\nif (difference !== 0 || !fresh) return [{ json: { valid: false } }];\nreturn [{ json: { valid: true, event: JSON.parse(raw) } }];"
+      },
+      "id": "00000000-0000-4000-8000-000000000005",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "valid",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000006",
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"accepted\": true } }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "00000000-0000-4000-8000-000000000007",
+      "name": "Accept",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1100,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"error\": \"Unauthorized\" } }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "00000000-0000-4000-8000-000000000008",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1100,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { key, event, recipient, neighborName, toolName, startDate, endDate } = $('Verify signature').first().json.event;\nconst dates = startDate === endDate ? `on ${startDate}` : `from ${startDate} to ${endDate}`;\nconst messages = {\n  'loan.requested': [`${neighborName} would like to borrow your ${toolName}`, `${neighborName} asked to borrow your ${toolName} ${dates}. Open LendLoop to approve or decline.`],\n  'loan.approved': [`Your request for ${toolName} was approved`, `You can borrow ${toolName} ${dates}. Open LendLoop for ${neighborName}'s contact details.`],\n  'loan.declined': [`Your request for ${toolName} was declined`, `${toolName} is not available to you ${dates}. Other tools are listed on LendLoop.`],\n  'loan.cancelled': [`${neighborName} cancelled a request`, `${neighborName} no longer needs your ${toolName} ${dates}.`],\n  'loan.returned': [`${toolName} is marked as returned`, `Your loan of ${toolName} is closed. Thank you for returning it.`],\n};\nif (!messages[event]) throw new Error(`Unknown event: ${event}`);\nconst [subject, text] = messages[event];\nreturn [{ json: { key, to: recipient.email, subject: subject.replace(/[\\r\\n]+/g, ' '), text: `Hi ${recipient.firstName},\\n\\n${text}\\n\\nLendLoop` } }];"
+      },
+      "id": "00000000-0000-4000-8000-000000000009",
+      "name": "Write message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSendMsg1"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000010",
+      "name": "Send message once",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "failed",
+              "leftValue": "={{ $json.status === 'failed' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000011",
+      "name": "Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "The notification could not be sent. Convex will deliver it again."
+      },
+      "id": "00000000-0000-4000-8000-000000000012",
+      "name": "Mark run as failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        -40
+      ]
+    }
+  ],
+  "connections": {
+    "Loan event": {
+      "main": [
+        [
+          {
+            "node": "Read raw body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read raw body": {
+      "main": [
+        [
+          {
+            "node": "Compute signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute signature": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Accept",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept": {
+      "main": [
+        [
+          {
+            "node": "Write message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write message": {
+      "main": [
+        [
+          {
+            "node": "Send message once",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message once": {
+      "main": [
+        [
+          {
+            "node": "Failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Failed?": {
+      "main": [
+        [
+          {
+            "node": "Mark run as failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "errorWorkflow": "lendloopErrors01"
+  },
+  "active": false,
+  "pinData": {}
+}

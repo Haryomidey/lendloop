@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #fbfaf7;
+  --color-card: #ffffff;
+  --color-ink: #1d2320;
+  --color-soft: #5c665f;
+  --color-line: #e2e0d8;
+  --color-leaf: #1f6b4a;
+  --color-leaf-dark: #17523a;
+  --color-leaf-tint: #e6f0ea;
+  --color-rust: #a63d21;
+  --color-rust-tint: #f9e9e4;
+  --color-amber: #855c0a;
+  --color-amber-tint: #f8efd9;
+}
+@layer base {
+  body { @apply bg-paper font-sans text-[15px] leading-6 text-ink antialiased; }
+  h1 { @apply text-2xl font-semibold tracking-tight; }
+  h2 { @apply text-base font-semibold; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-leaf; }
+  button:not(:disabled), summary { cursor: pointer; }
+  dialog::backdrop { background: rgb(29 35 32 / 0.4); }
+}
+@layer components {
+  .field { @apply w-full rounded-md border border-line bg-card px-3 py-2 text-ink; }
+}

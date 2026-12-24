@@ -1,0 +1,162 @@
+{
+  "id": "lendloopErrors01",
+  "name": "LendLoop: error handler",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Error handler\nRuns when any LendLoop workflow fails.\n\nReports to two independent places, so a failure stays visible even if Convex or the mail server is the cause. Addresses are removed from the error text.",
+        "width": 460,
+        "height": 210
+      },
+      "id": "00000000-0000-4000-8000-000000000040",
+      "name": "Note 40",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -240
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "00000000-0000-4000-8000-000000000041",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { workflow, execution, trigger } = $input.first().json;\nconst error = execution?.error ?? trigger?.error ?? {};\nconst message = String(error.message ?? 'Unknown error').replace(/\\S+@\\S+/g, '[address]').slice(0, 300);\nreturn [{ json: {\n  // A failure in the trigger itself has no execution id.\n  executionId: String(execution?.id ?? `trigger-${workflow.id}-${new Date().toISOString().slice(0, 16)}`),\n  workflow: workflow.name,\n  node: execution?.lastNodeExecuted ?? 'Trigger',\n  message,\n} }];"
+      },
+      "id": "00000000-0000-4000-8000-000000000042",
+      "name": "Summarise error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { \"method\": \"POST\", \"path\": \"/automation/failures\", \"body\": $json } }}",
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000043",
+      "name": "Report to app",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopConvex01"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000044",
+      "name": "Record in Convex",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "LendLoop <hello@lendloop.example>",
+        "toEmail": "operator@lendloop.example",
+        "subject": "=Automation failed: {{ $json.workflow }}",
+        "emailFormat": "text",
+        "text": "=Workflow: {{ $json.workflow }}\nNode: {{ $json.node }}\nExecution: {{ $json.executionId }}\nError: {{ $json.message }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "00000000-0000-4000-8000-000000000045",
+      "name": "Email the operator",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        440,
+        180
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "lendloopSmtp0001",
+          "name": "LendLoop email"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Summarise error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise error": {
+      "main": [
+        [
+          {
+            "node": "Email the operator",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Report to app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report to app": {
+      "main": [
+        [
+          {
+            "node": "Record in Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  },
+  "active": false,
+  "pinData": {}
+}
