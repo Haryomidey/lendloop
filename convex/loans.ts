@@ -113,8 +113,8 @@ const base = (loan: Doc<"loans">) => ({ id: loan._id, toolName: loan.toolName, s
 
 /** Email addresses are shared between the two neighbors only while a loan is approved. */
 async function forNeighbor(ctx: QueryCtx, loan: Doc<"loans">, otherId: Id<"users">) {
-  const other = await ctx.db.get(otherId);
-  return { ...base(loan), neighbor: { name: firstName(other), email: loan.status === "approved" ? (other?.email ?? null) : null }, activity: await activity(ctx, loan._id) };
+  const [other, tool] = await Promise.all([ctx.db.get(otherId), ctx.db.get(loan.toolId)]);
+  return { ...base(loan), category: tool?.category ?? ("other" as const), neighbor: { name: firstName(other), email: loan.status === "approved" ? (other?.email ?? null) : null }, activity: await activity(ctx, loan._id) };
 }
 
 export const mine = query({

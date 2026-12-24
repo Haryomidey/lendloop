@@ -1,8 +1,8 @@
 "use client";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@convex/_generated/api";
-import { LoanCard, LoanList } from "@/components/loan-card";
-import { Button, Empty, Loading, PageTitle, useAction } from "@/components/ui";
+import { LoanCard, LoanGroups } from "@/components/loan-card";
+import { Button, Empty, Loading, Page, PageTitle, useAction } from "@/components/ui";
 import { loanState, type Loan } from "@/lib/format";
 
 function Row({ loan }: { loan: Loan }) {
@@ -12,22 +12,19 @@ function Row({ loan }: { loan: Loan }) {
   const { busy, error, run } = useAction();
   const state = loanState(loan);
   return (
-    <LoanCard loan={loan} who="For" error={error}>
+    <LoanCard loan={loan} who="to" error={error}>
       {state === "requested" && <><Button variant="primary" disabled={busy} onClick={() => run(() => approve({ id: loan.id }))}>Approve</Button><Button disabled={busy} onClick={() => run(() => decline({ id: loan.id }))}>Decline</Button></>}
       {(state === "out" || state === "overdue") && <Button disabled={busy} onClick={() => run(() => markReturned({ id: loan.id }))}>Mark as returned</Button>}
     </LoanCard>
   );
 }
 
-/** What needs the owner comes first; the rest keeps its newest-first order. */
-const urgency = (l: Loan) => ({ requested: 0, overdue: 1, out: 2, booked: 3, returned: 4, declined: 4, cancelled: 4 })[loanState(l)];
-
-export default function IncomingPage() {
+export default function LendingPage() {
   const loans = useQuery(api.loans.incoming);
   return (
-    <>
-      <PageTitle title="Incoming requests" />
-      {!loans ? <Loading /> : loans.length === 0 ? <Empty>No one has asked for your tools yet.</Empty> : <LoanList>{[...loans].sort((a, b) => urgency(a) - urgency(b)).map((l) => <Row key={l.id} loan={l} />)}</LoanList>}
-    </>
+    <Page>
+      <PageTitle title="Lending" />
+      {!loans ? <Loading /> : loans.length === 0 ? <Empty><p>No one has asked for your tools yet. You’ll get an email when someone does.</p></Empty> : <LoanGroups loans={loans} row={(l) => <Row key={l.id} loan={l} />} />}
+    </Page>
   );
 }

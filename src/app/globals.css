@@ -1,28 +1,29 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
-  --color-paper: #fbfaf7;
-  --color-card: #ffffff;
-  --color-ink: #1d2320;
-  --color-soft: #5c665f;
-  --color-line: #e2e0d8;
-  --color-leaf: #1f6b4a;
-  --color-leaf-dark: #17523a;
-  --color-leaf-tint: #e6f0ea;
-  --color-rust: #a63d21;
-  --color-rust-tint: #f9e9e4;
-  --color-amber: #855c0a;
-  --color-amber-tint: #f8efd9;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --color-board: #f7c520;
+  --color-hole: #d29f00;
+  --color-shadow: #d9a406;
+  --color-ink: #1c1d1f;
+  --color-soft: #595d63;
+  --color-line: #d9dbde;
+  --color-red: #b8260f;
 }
 @layer base {
-  body { @apply bg-paper font-sans text-[15px] leading-6 text-ink antialiased; }
-  h1 { @apply text-2xl font-semibold tracking-tight; }
-  h2 { @apply text-base font-semibold; }
-  :focus-visible { @apply outline-2 outline-offset-2 outline-leaf; }
-  button:not(:disabled), summary { cursor: pointer; }
-  dialog::backdrop { background: rgb(29 35 32 / 0.4); }
+  body { @apply bg-white font-sans text-base text-ink antialiased; }
+  /* Condensed and heavy, like the lettering on tool cases. */
+  h1, h2, .sign { font-stretch: 78%; font-weight: 800; line-height: 1.05; letter-spacing: -0.005em; text-wrap: balance; }
+  h1 { font-size: clamp(2rem, 1.6rem + 1.8vw, 2.75rem); }
+  h2 { font-size: 1.5rem; }
+  :focus-visible { @apply outline-3 outline-offset-2 outline-ink; }
+  button:not(:disabled) { cursor: pointer; }
+  dialog::backdrop { background: rgb(28 29 31 / 0.6); }
 }
 @layer components {
-  .field { @apply w-full rounded-md border border-line bg-card px-3 py-2 text-ink; }
+  .board { background: var(--color-board) radial-gradient(circle, var(--color-hole) 2.2px, transparent 2.7px) center top / 28px 28px; }
+  .tool-shadow [fill]:not([fill="none"]) { fill: var(--color-shadow); }
+  .tool-shadow [stroke] { stroke: var(--color-shadow); }
+  .field { @apply min-h-11 w-full rounded-sm border border-soft bg-white px-3 py-2 text-ink; }
+  .wrap { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
 }

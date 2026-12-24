@@ -4,6 +4,8 @@ import type { api } from "@convex/_generated/api";
 import { daysBetween, today } from "@convex/lib/dates";
 
 export { today };
+export type Range = { startDate: string; endDate: string };
+export const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * 86_400_000).toISOString().slice(0, 10);
 
 export const CATEGORIES = { "power-tools": "Power tools", "hand-tools": "Hand tools", garden: "Garden", kitchen: "Kitchen", camping: "Camping", cleaning: "Cleaning", other: "Other" } as const;
 export type Category = keyof typeof CATEGORIES;
@@ -15,7 +17,7 @@ export type Message = Loan["activity"][number];
 
 const day = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", timeZone: "UTC" });
 export const showDay = (value: string) => day.format(new Date(`${value}T00:00:00Z`));
-export const showRange = (l: { startDate: string; endDate: string }) => (l.startDate === l.endDate ? showDay(l.startDate) : `${showDay(l.startDate)} – ${showDay(l.endDate)}`);
+export const showRange = (l: Range) => (l.startDate === l.endDate ? showDay(l.startDate) : `${showDay(l.startDate)} – ${showDay(l.endDate)}`);
 
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 export function ago(at: number, now = Date.now()): string {

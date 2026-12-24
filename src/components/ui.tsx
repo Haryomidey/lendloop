@@ -2,34 +2,32 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { errorText, type LoanState } from "@/lib/format";
 
-const BUTTON = {
-  primary: "border-leaf bg-leaf text-white hover:bg-leaf-dark",
-  plain: "border-line bg-card text-ink hover:border-soft",
-  danger: "border-line bg-card text-rust hover:border-rust",
+const BASE = "inline-flex min-h-11 items-center justify-center rounded-sm border px-4 font-semibold transition-colors disabled:cursor-default disabled:opacity-50";
+export const BUTTON = {
+  primary: `${BASE} border-ink bg-ink text-white hover:bg-black/75`,
+  plain: `${BASE} border-soft bg-white text-ink hover:border-ink hover:bg-board`,
+  danger: `${BASE} border-soft bg-white text-red hover:border-red hover:bg-red hover:text-white`,
 };
 export function Button({ variant = "plain", className = "", ...rest }: { variant?: keyof typeof BUTTON } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" className={`rounded-md border px-3 py-1.5 font-medium transition-colors disabled:cursor-default disabled:opacity-50 ${BUTTON[variant]} ${className}`} {...rest} />;
+  return <button type="button" className={`${BUTTON[variant]} ${className}`} {...rest} />;
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return <label className="block"><span className="mb-1 block font-medium">{label}</span>{children}{hint && <span className="mt-1 block text-sm text-soft">{hint}</span>}</label>;
+  return <label className="block"><span className="mb-1 block font-semibold">{label}</span>{children}{hint && <span className="mt-1 block text-sm text-soft">{hint}</span>}</label>;
 }
 
+/** The width of every page that is a list rather than the board. */
+export const Page = ({ children }: { children: ReactNode }) => <div className="wrap max-w-4xl py-10">{children}</div>;
 export function PageTitle({ title, children }: { title: string; children?: ReactNode }) {
-  return <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1>{title}</h1>{children}</div>;
+  return <div className="mb-8 flex flex-wrap items-center justify-between gap-4"><h1>{title}</h1>{children}</div>;
 }
 
-export const Empty = ({ children }: { children: ReactNode }) => <p className="rounded-lg border border-dashed border-line px-4 py-10 text-center text-soft">{children}</p>;
-export const Loading = () => <p role="status" className="py-10 text-center text-soft">Loading…</p>;
-export const Problem = ({ children }: { children: ReactNode }) => <p role="alert" className="rounded-md bg-rust-tint px-3 py-2 text-rust">{children}</p>;
+export const Empty = ({ children }: { children: ReactNode }) => <div className="max-w-lg space-y-4 text-lg">{children}</div>;
+export const Loading = () => <p role="status" className="py-10 text-soft">Loading…</p>;
+export const Problem = ({ children }: { children: ReactNode }) => <p role="alert" className="font-semibold text-red">{children}</p>;
 
-const TONE = { leaf: "bg-leaf-tint text-leaf-dark", amber: "bg-amber-tint text-amber", rust: "bg-rust-tint text-rust", none: "bg-line/60 text-soft" };
-export const Tag = ({ tone = "none", children }: { tone?: keyof typeof TONE; children: ReactNode }) => <span className={`inline-block whitespace-nowrap rounded px-2 text-sm font-medium ${TONE[tone]}`}>{children}</span>;
-
-const STATES: Record<LoanState, [string, keyof typeof TONE]> = {
-  requested: ["Waiting for an answer", "amber"], booked: ["Booked", "leaf"], out: ["On loan", "leaf"], overdue: ["Overdue", "rust"], declined: ["Declined", "none"], cancelled: ["Cancelled", "none"], returned: ["Returned", "none"],
-};
-export const StateTag = ({ state }: { state: LoanState }) => <Tag tone={STATES[state][1]}>{STATES[state][0]}</Tag>;
+const STATES: Record<LoanState, string> = { requested: "Waiting for an answer", booked: "Booked", out: "On loan", overdue: "Overdue", declined: "Declined", cancelled: "Cancelled", returned: "Returned" };
+export const StateTag = ({ state }: { state: LoanState }) => <span className={`font-semibold ${state === "overdue" ? "text-red" : ["declined", "cancelled", "returned"].includes(state) ? "text-soft" : ""}`}>{STATES[state]}</span>;
 
 /** Run a mutation once at a time and keep its error message. */
 export function useAction() {
@@ -51,13 +49,16 @@ export function useAction() {
   return { busy, error, run };
 }
 
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, picture, onClose, children }: { title: string; picture?: ReactNode; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => ref.current?.showModal(), []);
   return (
-    <dialog ref={ref} aria-label={title} onClose={onClose} className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-lg bg-card p-5 text-ink">
-      <div className="mb-4 flex items-center justify-between gap-4"><h2>{title}</h2><Button onClick={onClose}>Close</Button></div>
-      {children}
+    <dialog ref={ref} aria-label={title} onClose={onClose} className="m-auto max-h-[calc(100dvh-2rem)] w-[min(30rem,calc(100vw-2rem))] overflow-y-auto rounded-sm bg-white text-ink">
+      {picture && <div className="board flex justify-center py-5">{picture}</div>}
+      <div className="p-5 sm:p-6">
+        <div className="mb-5 flex items-start justify-between gap-4"><h2 className="min-w-0 break-words pt-2">{title}</h2><Button onClick={onClose}>Close</Button></div>
+        {children}
+      </div>
     </dialog>
   );
 }
@@ -67,8 +68,8 @@ export function ConfirmDialog({ title, text, confirm, onConfirm, onClose }: { ti
   const { busy, error, run } = useAction();
   return (
     <Dialog title={title} onClose={onClose}>
-      <p className="mb-4">{text}</p>
-      {error && <div className="mb-4"><Problem>{error}</Problem></div>}
+      <p className="mb-5">{text}</p>
+      {error && <div className="mb-5"><Problem>{error}</Problem></div>}
       <Button variant="danger" disabled={busy} onClick={async () => { if (await run(onConfirm)) onClose(); }}>{confirm}</Button>
     </Dialog>
   );
